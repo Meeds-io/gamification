@@ -82,6 +82,12 @@
 
     <!-- Test Dependencies -->
     <dependency>
+      <!-- the shipped skill's frontmatter, read as the assistant reads it (EXO-95698) -->
+      <groupId>tools.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-yaml</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>io.meeds.social</groupId>
       <artifactId>social-component-core</artifactId>
       <type>test-jar</type>
