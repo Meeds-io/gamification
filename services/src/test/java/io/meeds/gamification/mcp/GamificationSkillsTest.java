@@ -25,14 +25,18 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Reader;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.regex.Pattern;
 
 import org.junit.Test;
@@ -66,6 +70,17 @@ public class GamificationSkillsTest {
   private static final int        MAX_DESCRIPTION = 1024;
 
   private static final int        MAX_SKILL_TEXT = 12000;
+
+  /**
+   * This module's English chat bundle, where the assistant reads a shipped
+   * skill's title in the reader's language (EXO-95865) and Crowdin translates
+   * it; read by path, so that another add-on's bundle of the same name on the
+   * classpath cannot stand in for it.
+   */
+  private static final Path       CHAT_BUNDLE    = Path.of("src", "main", "resources", "locale", "portlet", "AiAgentChat_en.properties");
+
+  /** The key of a shipped skill's title in the chat bundle, as the assistant reads it. */
+  private static final String     SKILL_TITLE_KEY = "AiAgentChat.skill.%s.title";
 
   private static final JsonMapper JSON_MAPPER    = JsonMapper.builder().build();
 
@@ -110,6 +125,34 @@ public class GamificationSkillsTest {
     assertTrue(metadata.get("exo-always") == null || "false".equals(metadata.get("exo-always").stringValue()));
     assertFalse(skill.body().isBlank());
     assertTrue(skill.body().length() <= MAX_SKILL_TEXT);
+  }
+
+  /**
+   * Every skill the index lists has its title in the English chat bundle
+   * (EXO-95865), where Crowdin translates it, and that title is the skill
+   * file's own exo-title, so an English reader reads the same title through
+   * either. Mutants: the key removed; the title changed in one place only.
+   */
+  @Test
+  public void testEverySkillHasItsTitleInTheEnglishBundle() throws IOException {
+    Properties bundle = new Properties();
+    try (Reader reader = Files.newBufferedReader(CHAT_BUNDLE, StandardCharsets.UTF_8)) {
+      bundle.load(reader);
+    }
+    URL index = findOwnIndex();
+    JsonNode skills = JSON_MAPPER.readTree(read(index)).get("skills");
+    assertFalse(skills.isEmpty());
+    for (JsonNode node : skills) {
+      String name = node.stringValue();
+      String file = read(skillUrl(index, name));
+      int end = file.indexOf("\n---", 4);
+      assertTrue(name + " has no frontmatter", file.startsWith("---\n") && end > 0);
+      JsonNode title = YAML_MAPPER.readTree(file.substring(4, end)).path("metadata").path("exo-title");
+      assertTrue(name + " has no exo-title", title.isString());
+      assertEquals(name + " has another title in the English bundle",
+                   title.stringValue(),
+                   bundle.getProperty(SKILL_TITLE_KEY.formatted(name)));
+    }
   }
 
   /**
