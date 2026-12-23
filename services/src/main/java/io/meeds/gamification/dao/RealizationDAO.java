@@ -517,7 +517,7 @@ public class RealizationDAO extends GenericDAOJPAImpl<RealizationEntity, Long> {
       return "createdDate";
     }
     return switch (filter.getSortField()) {
-    case STATUS_PARAM_NAME, "type", EARNER_ID_PARAM_NAME, "receiver", OBJECT_ID_PARAM_NAME, OBJECT_TYPE_PARAM_NAME, EARNER_TYPE_PARAM_NAME, "actionScore", "globalScore", DATE_PARAM_NAME: {
+    case STATUS_PARAM_NAME, "type", EARNER_ID_PARAM_NAME, "receiver", OBJECT_ID_PARAM_NAME, OBJECT_TYPE_PARAM_NAME, EARNER_TYPE_PARAM_NAME, "actionScore", DATE_PARAM_NAME: {
       yield filter.getSortField();
     }
     default:
@@ -530,7 +530,7 @@ public class RealizationDAO extends GenericDAOJPAImpl<RealizationEntity, Long> {
       return DATE_PARAM_NAME;
     }
     return switch (filter.getSortField()) {
-    case STATUS_PARAM_NAME, "type", EARNER_ID_PARAM_NAME, "receiver", OBJECT_ID_PARAM_NAME, OBJECT_TYPE_PARAM_NAME, EARNER_TYPE_PARAM_NAME, "actionScore", "globalScore", DATE_PARAM_NAME: {
+    case STATUS_PARAM_NAME, "type", EARNER_ID_PARAM_NAME, "receiver", OBJECT_ID_PARAM_NAME, OBJECT_TYPE_PARAM_NAME, EARNER_TYPE_PARAM_NAME, "actionScore", DATE_PARAM_NAME: {
       yield filter.getSortField();
     }
     default:

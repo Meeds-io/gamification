@@ -104,7 +104,6 @@ public class AnnouncementStorage {
     announcementRealization.setLastModifiedBy(creator != null ? creator : "Gamification Inner Process");
     announcementRealization.setEarnerType(IdentityType.USER.name());
     announcementRealization.setActionScore(rule.getScore());
-    announcementRealization.setGlobalScore(realizationStorage.getScoreByIdentityId(String.valueOf(announcement.getAssignee())));
     announcementRealization.setProgram(program);
     announcementRealization.setProgramLabel(program == null ? null : program.getTitle());
     announcementRealization.setObjectId("");

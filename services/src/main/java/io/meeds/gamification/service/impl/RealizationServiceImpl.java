@@ -748,7 +748,6 @@ public class RealizationServiceImpl implements RealizationService, Startable {
     } else {
       realization.setActionScore(ruleDto.getScore());
     }
-    realization.setGlobalScore(getScoreByIdentityId(earnerIdentity.getId()) + ruleDto.getScore());
     realization.setEarnerId(earnerIdentity.getId());
     realization.setEarnerType(earnerIdentity.getProviderId());
     realization.setActionTitle(ruleDto.getTitle());
