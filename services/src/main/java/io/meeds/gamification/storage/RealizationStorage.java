@@ -14,6 +14,8 @@ import io.meeds.gamification.model.ProfileReputation;
 import io.meeds.gamification.model.RealizationDTO;
 import io.meeds.gamification.model.StandardLeaderboard;
 import io.meeds.gamification.model.filter.RealizationFilter;
+import io.meeds.gamification.storage.cached.model.LeaderboardKey;
+import io.meeds.gamification.storage.cached.model.LeaderboardRanking;
 
 public class RealizationStorage {
 
@@ -78,7 +80,7 @@ public class RealizationStorage {
   }
 
   public int getLeaderboardRankByDates(IdentityType identityType, long earnerIdentityId, Date fromDate, Date toDate) {
-    return gamificationHistoryDAO.getLeaderboardRankByDates(identityType, earnerIdentityId, fromDate, toDate);
+    return getRank(identityType, earnerIdentityId, fromDate, toDate);
   }
 
   public int getLeaderboardRankByDatesAndProgramIds(IdentityType identityType,
@@ -86,31 +88,28 @@ public class RealizationStorage {
                                                     Date fromDate,
                                                     Date toDate,
                                                     Long... programIds) {
-    return gamificationHistoryDAO.getLeaderboardRankByDatesAndProgramIds(identityType,
-                                                                         earnerIdentityId,
-                                                                         fromDate,
-                                                                         toDate,
-                                                                         programIds);
+    return programIds.length == 0 ? 0 : getRank(identityType, earnerIdentityId, fromDate, toDate, programIds);
   }
 
   public int getLeaderboardRank(IdentityType identityType, long earnerIdentityId) {
-    return gamificationHistoryDAO.getLeaderboardRank(identityType, earnerIdentityId);
+    return getRank(identityType, earnerIdentityId, null, null);
   }
 
   public int getLeaderboardRankByProgramIds(IdentityType identityType, long earnerIdentityId, Long... programIds) {
-    return gamificationHistoryDAO.getLeaderboardRankByProgramIds(identityType, earnerIdentityId, programIds);
+    return programIds.length == 0 ? 0 : getRank(identityType, earnerIdentityId, null, null, programIds);
   }
 
   public List<StandardLeaderboard> getLeaderboardByDates(Date fromDate,
                                                          Date toDate,
                                                          IdentityType identityType,
                                                          int offset,
-                                                         int limit) {
-    return gamificationHistoryDAO.getLeaderboardByDates(fromDate, toDate, identityType, offset, limit);
+                                                         int limit,
+                                                         long earnerIdentityId) {
+    return getPage(LeaderboardKey.of(identityType, fromDate, toDate), offset, limit, earnerIdentityId);
   }
 
-  public List<StandardLeaderboard> getLeaderboard(IdentityType identityType, int offset, int limit) {
-    return gamificationHistoryDAO.getLeaderboard(identityType, offset, limit);
+  public List<StandardLeaderboard> getLeaderboard(IdentityType identityType, int offset, int limit, long earnerIdentityId) {
+    return getPage(LeaderboardKey.of(identityType, null, null), offset, limit, earnerIdentityId);
   }
 
   public List<StandardLeaderboard> getLeaderboardByDatesByProgramIds(Date fromDate,
@@ -118,15 +117,25 @@ public class RealizationStorage {
                                                                      IdentityType identityType,
                                                                      int offset,
                                                                      int limit,
+                                                                     long earnerIdentityId,
                                                                      Long... programIds) {
-    return gamificationHistoryDAO.getLeaderboardByDatesAndProgramIds(fromDate, toDate, identityType, offset, limit, programIds);
+    return programIds.length == 0 ? Collections.emptyList() :
+                                  getPage(LeaderboardKey.of(identityType, fromDate, toDate, programIds),
+                                          offset,
+                                          limit,
+                                          earnerIdentityId);
   }
 
   public List<StandardLeaderboard> getLeaderboardByProgramIds(IdentityType identityType,
                                                               int offset,
                                                               int limit,
+                                                              long earnerIdentityId,
                                                               Long... programIds) {
-    return gamificationHistoryDAO.getLeaderboardByProgramIds(identityType, offset, limit, programIds);
+    return programIds.length == 0 ? Collections.emptyList() :
+                                  getPage(LeaderboardKey.of(identityType, null, null, programIds),
+                                          offset,
+                                          limit,
+                                          earnerIdentityId);
   }
 
   public List<ProfileReputation> getScorePerProgramByIdentityId(String earnerIdentityId) {
@@ -183,6 +192,57 @@ public class RealizationStorage {
 
   public long countParticipantsBetweenDates(Date fromDate, Date toDate) {
     return gamificationHistoryDAO.countParticipantsBetweenDates(fromDate, toDate);
+  }
+
+  protected LeaderboardRanking getRanking(LeaderboardKey key) {
+    return loadRanking(key, System.currentTimeMillis());
+  }
+
+  protected LeaderboardRanking loadRanking(LeaderboardKey key, long loadedAt) {
+    IdentityType identityType = key.identityType();
+    Long[] programIds = key.programIds().toArray(Long[]::new);
+    List<StandardLeaderboard> leaderboard;
+    if (programIds.length == 0) {
+      leaderboard = key.fromTime() == null ? gamificationHistoryDAO.getLeaderboard(identityType) :
+                                           gamificationHistoryDAO.getLeaderboardByDates(key.fromDate(),
+                                                                                        key.toDate(),
+                                                                                        identityType);
+    } else {
+      leaderboard = key.fromTime() == null ? gamificationHistoryDAO.getLeaderboardByProgramIds(identityType, programIds) :
+                                           gamificationHistoryDAO.getLeaderboardByDatesAndProgramIds(key.fromDate(),
+                                                                                                     key.toDate(),
+                                                                                                     identityType,
+                                                                                                     programIds);
+    }
+    return new LeaderboardRanking(leaderboard, loadedAt);
+  }
+
+  /**
+   * A page of the ranking, in which the earner, if any (not 0), is placed with
+   * their total read now.
+   */
+  private List<StandardLeaderboard> getPage(LeaderboardKey key, int offset, int limit, long earnerIdentityId) {
+    LeaderboardRanking ranking = getRanking(key);
+    if (earnerIdentityId <= 0) {
+      return ranking.getPage(offset, limit);
+    }
+    Long total = gamificationHistoryDAO.getLeaderboardTotal(key.identityType(),
+                                                            earnerIdentityId,
+                                                            key.fromDate(),
+                                                            key.toDate(),
+                                                            key.programIds().toArray(Long[]::new));
+    return ranking.getPage(offset, limit, earnerIdentityId, total);
+  }
+
+  /**
+   * The total of the earner is read now, whatever the age of the ranking it is
+   * placed in.
+   */
+  private int getRank(IdentityType identityType, long earnerIdentityId, Date fromDate, Date toDate, Long... programIds) {
+    Long total = gamificationHistoryDAO.getLeaderboardTotal(identityType, earnerIdentityId, fromDate, toDate, programIds);
+    return total == null ? 0 :
+                         getRanking(LeaderboardKey.of(identityType, fromDate, toDate, programIds)).getRank(earnerIdentityId,
+                                                                                                          total);
   }
 
 }

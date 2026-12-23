@@ -39,7 +39,6 @@ import io.meeds.gamification.model.StandardLeaderboard;
 import io.meeds.gamification.model.filter.RealizationFilter;
 
 import jakarta.persistence.NoResultException;
-import jakarta.persistence.Query;
 import jakarta.persistence.Tuple;
 import jakarta.persistence.TypedQuery;
 
@@ -81,108 +80,70 @@ public class RealizationDAO extends GenericDAOJPAImpl<RealizationEntity, Long> {
 
   private final Map<String, Boolean> filterNamedQueries      = new ConcurrentHashMap<>();
 
-  public int getLeaderboardRank(IdentityType earnerType, long earnerIdentityId) {
-    Query query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardRank");
+  /**
+   * @param fromDate null for all time
+   * @param toDate null for all time
+   * @param programIds none for all programs
+   * @return the total of the earner in the matching leaderboard, null if not
+   *           listed
+   */
+  public Long getLeaderboardTotal(IdentityType earnerType,
+                                  long earnerIdentityId,
+                                  Date fromDate,
+                                  Date toDate,
+                                  Long... programIds) {
+    boolean isPeriodQuery = fromDate != null && toDate != null;
+    boolean isProgramQuery = programIds.length > 0;
+    String queryName = "RealizationEntity.getLeaderboardTotal";
+    if (isProgramQuery) {
+      queryName += isPeriodQuery ? "ByDatesAndProgramIds" : "ByProgramIds";
+    } else if (isPeriodQuery) {
+      queryName += "ByDates";
+    }
+    TypedQuery<Long> query = getEntityManager().createNamedQuery(queryName, Long.class);
     query.setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
          .setParameter(EARNER_ID_PARAM_NAME, earnerIdentityId)
          .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    try {
-      Object result = query.getSingleResult();
-      return result == null ? 0 : Integer.parseInt(result.toString());
-    } catch (NoResultException e) {
-      return 0;
+    if (isPeriodQuery) {
+      query.setParameter(FROM_DATE_PARAM_NAME, fromDate)
+           .setParameter(TO_DATE_PARAM_NAME, toDate);
     }
+    if (isProgramQuery) {
+      query.setParameter(PROGRAM_IDS_PARAM_NAME, Arrays.asList(programIds));
+    }
+    return query.getSingleResult();
   }
 
-  public int getLeaderboardRankByDatesAndProgramIds(IdentityType earnerType,
-                                                    long earnerIdentityId,
-                                                    Date fromDate,
-                                                    Date toDate,
-                                                    Long ...programIds) {
-    Query query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardRankByDatesAndProgramIds");
-    query.setParameter(FROM_DATE_PARAM_NAME, fromDate)
-         .setParameter(TO_DATE_PARAM_NAME, toDate)
-         .setParameter(PROGRAM_IDS_PARAM_NAME, Arrays.asList(programIds))
-         .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
-         .setParameter(EARNER_ID_PARAM_NAME, earnerIdentityId)
-         .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    try {
-      Object result = query.getSingleResult();
-      return result == null ? 0 : Integer.parseInt(result.toString());
-    } catch (NoResultException e) {
-      return 0;
-    }
-  }
-
-  public int getLeaderboardRankByProgramIds(IdentityType earnerType, long earnerIdentityId, Long... programIds) {
-    Query query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardRankByProgramIds");
-    query.setParameter(PROGRAM_IDS_PARAM_NAME,  Arrays.asList(programIds))
-         .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
-         .setParameter(EARNER_ID_PARAM_NAME, earnerIdentityId)
-         .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    try {
-      Object result = query.getSingleResult();
-      return result == null ? 0 : Integer.parseInt(result.toString());
-    } catch (NoResultException e) {
-      return 0;
-    }
-  }
-
-  public int getLeaderboardRankByDates(IdentityType earnerType, long earnerIdentityId, Date fromDate, Date toDate) {
-    Query query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardRankByDates");
-    query.setParameter(FROM_DATE_PARAM_NAME, fromDate)
-         .setParameter(TO_DATE_PARAM_NAME, toDate)
-         .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
-         .setParameter(EARNER_ID_PARAM_NAME, earnerIdentityId)
-         .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    try {
-      Object result = query.getSingleResult();
-      return result == null ? 0 : Integer.parseInt(result.toString());
-    } catch (NoResultException e) {
-      return 0;
-    }
-  }
-
-  public List<StandardLeaderboard> getLeaderboard(IdentityType earnerType, int offset, int limit) {
+  public List<StandardLeaderboard> getLeaderboard(IdentityType earnerType) {
     TypedQuery<StandardLeaderboard> query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboard",
                                                                                 StandardLeaderboard.class);
     query.setParameter(EARNER_TYPE_PARAM_NAME, earnerType).setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    query.setFirstResult(offset);
-    query.setMaxResults(limit);
     return query.getResultList();
   }
 
-  public List<StandardLeaderboard> getLeaderboardByProgramIds(IdentityType earnerType,
-                                                              int offset,
-                                                              int limit,
-                                                              Long... programIds) {
+  public List<StandardLeaderboard> getLeaderboardByProgramIds(IdentityType earnerType, Long... programIds) {
     TypedQuery<StandardLeaderboard> query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardByProgramIds",
                                                                                 StandardLeaderboard.class);
     query.setParameter(PROGRAM_IDS_PARAM_NAME, Arrays.asList(programIds))
          .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
          .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    query.setFirstResult(offset);
-    query.setMaxResults(limit);
     return query.getResultList();
   }
 
-  public List<StandardLeaderboard> getLeaderboardByDates(Date fromDate, Date toDate, IdentityType earnerType, int offset, int limit) {
+  public List<StandardLeaderboard> getLeaderboardByDates(Date fromDate, Date toDate, IdentityType earnerType) {
     TypedQuery<StandardLeaderboard> query = getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardByDate",
                                                                                 StandardLeaderboard.class);
     query.setParameter(FROM_DATE_PARAM_NAME, fromDate)
          .setParameter(TO_DATE_PARAM_NAME, toDate)
          .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
          .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    query.setFirstResult(offset);
-    query.setMaxResults(limit);
     return query.getResultList();
   }
 
   public List<StandardLeaderboard> getLeaderboardByDatesAndProgramIds(Date fromDate,
-                                                                     Date toDate, IdentityType earnerType,
-                                                                     int offset,
-                                                                     int limit,
-                                                                     Long ...programIds) {
+                                                                     Date toDate,
+                                                                     IdentityType earnerType,
+                                                                     Long... programIds) {
     TypedQuery<StandardLeaderboard> query =
                                           getEntityManager().createNamedQuery("RealizationEntity.getLeaderboardByDateAndProgramIds",
                                                                               StandardLeaderboard.class);
@@ -191,8 +152,6 @@ public class RealizationDAO extends GenericDAOJPAImpl<RealizationEntity, Long> {
          .setParameter(EARNER_TYPE_PARAM_NAME, earnerType)
          .setParameter(PROGRAM_IDS_PARAM_NAME, Arrays.asList(programIds))
          .setParameter(STATUS_PARAM_NAME, RealizationStatus.ACCEPTED);
-    query.setFirstResult(offset);
-    query.setMaxResults(limit);
     return query.getResultList();
   }
 
