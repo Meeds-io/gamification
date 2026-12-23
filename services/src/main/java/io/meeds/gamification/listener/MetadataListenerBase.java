@@ -24,6 +24,7 @@ import org.exoplatform.commons.search.index.IndexingService;
 import org.exoplatform.services.listener.Event;
 import org.exoplatform.services.listener.Listener;
 import org.exoplatform.social.metadata.model.MetadataItem;
+import org.exoplatform.social.notification.impl.SpaceWebNotificationServiceImpl;
 
 import io.meeds.gamification.model.RuleDTO;
 import io.meeds.gamification.search.RuleIndexingServiceConnector;
@@ -46,7 +47,7 @@ public abstract class MetadataListenerBase extends Listener<Long, MetadataItem> 
   public void onEvent(Event<Long, MetadataItem> event) throws Exception {
     MetadataItem metadataItem = event.getData();
     String objectType = metadataItem.getObjectType();
-    if (!StringUtils.equals(objectType, RULE_METADATA_TYPE)) {
+    if (!StringUtils.equals(objectType, RULE_METADATA_TYPE) || isUnreadMarker(metadataItem)) {
       return;
     }
     String ruleId = metadataItem.getObjectId();
@@ -56,6 +57,12 @@ public abstract class MetadataListenerBase extends Listener<Long, MetadataItem> 
     } else {
       indexingService.reindex(RuleIndexingServiceConnector.INDEX, ruleId);
     }
+  }
+
+  // An unread marker is one reader's own state: it changes nothing that is
+  // searched of the rule
+  private boolean isUnreadMarker(MetadataItem metadataItem) {
+    return StringUtils.equals(metadataItem.getMetadataTypeName(), SpaceWebNotificationServiceImpl.METADATA_TYPE_NAME);
   }
 
 }
