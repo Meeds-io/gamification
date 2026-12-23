@@ -45,6 +45,7 @@ import io.meeds.gamification.dao.BadgeDAOTest;
 import io.meeds.gamification.dao.ConnectorAccountDAOTest;
 import io.meeds.gamification.dao.ProgramDAOTest;
 import io.meeds.gamification.dao.RealizationDAOTest;
+import io.meeds.gamification.dao.RealizationLeaderboardDAOTest;
 import io.meeds.gamification.dao.RuleDAOTest;
 import io.meeds.gamification.notification.plugin.ActionAnnouncedNotificationPluginTest;
 import io.meeds.gamification.notification.plugin.NewActionAvailableNotificationPluginTest;
@@ -61,6 +62,7 @@ import io.meeds.gamification.search.RuleSearchConnectorTest;
 import io.meeds.gamification.storage.AnnouncementStorageTest;
 import io.meeds.gamification.storage.ConnectorAccountStorageTest;
 import io.meeds.gamification.storage.ProgramStorageTest;
+import io.meeds.gamification.storage.RealizationLeaderboardCacheTest;
 import io.meeds.gamification.storage.RealizationsStorageTest;
 import io.meeds.gamification.storage.RuleStorageTest;
 import io.meeds.gamification.upgrade.ProgramVisibilityUpgradePluginTest;
@@ -78,11 +80,13 @@ import io.meeds.gamification.web.filter.PublicActionAccessFilterTest;
     BadgeDAOTest.class,
     RuleDAOTest.class,
     RealizationDAOTest.class,
+    RealizationLeaderboardDAOTest.class,
     ProgramDAOTest.class,
     ConnectorAccountDAOTest.class,
     ProgramStorageTest.class,
     AnnouncementStorageTest.class,
     RealizationsStorageTest.class,
+    RealizationLeaderboardCacheTest.class,
     RuleStorageTest.class,
     ConnectorAccountStorageTest.class,
     AnnouncementServiceTest.class,

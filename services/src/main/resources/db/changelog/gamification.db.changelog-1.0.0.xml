@@ -829,4 +829,17 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
     <changeSet author="exo-gamification" id="1.0.0-78" dbms="postgresql">
       <addAutoIncrement columnDataType="BIGINT" columnName="ID" incrementBy="1" startWith="1" tableName="GAMIFICATION_PREREQUISITE_RULES"/>
     </changeSet>
+    <!-- Index of the leaderboards and ranks: type and status, then the period, then the columns they read -->
+    <changeSet author="exo-gamification" id="1.0.0-exo-97486-01">
+      <createIndex
+        indexName="IDX_GAMIFICATION_ACTIONS_HISTORY_02"
+        tableName="GAMIFICATION_ACTIONS_HISTORY">
+        <column name="EARNER_TYPE" />
+        <column name="STATUS" />
+        <column name="CREATED_DATE" />
+        <column name="EARNER_ID" />
+        <column name="ACTION_SCORE" />
+        <column name="DOMAIN_ID" />
+      </createIndex>
+    </changeSet>
 </databaseChangeLog>

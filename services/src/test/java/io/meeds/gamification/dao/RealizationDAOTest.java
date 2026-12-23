@@ -41,6 +41,7 @@ import io.meeds.gamification.model.PiechartLeaderboard;
 import io.meeds.gamification.model.ProgramDTO;
 import io.meeds.gamification.model.StandardLeaderboard;
 import io.meeds.gamification.model.filter.RealizationFilter;
+import io.meeds.gamification.storage.RealizationStorage;
 import io.meeds.gamification.test.AbstractServiceTest;
 import io.meeds.gamification.utils.Utils;
 
@@ -48,66 +49,70 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
 
   @Test
   public void testGetLeaderboardRank() {
-    assertEquals(0, realizationDAO.getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
+    assertEquals(0, uncachedStorage().getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
     ProgramEntity domainEntity1 = newDomain();
     RealizationEntity realizationEntity1 = newRealizationEntity("rule", domainEntity1.getId());
-    assertEquals(1, realizationDAO.getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
+    assertEquals(1, uncachedStorage().getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
 
     realizationEntity1.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity1);
     restartTransaction();
-    assertEquals(0, realizationDAO.getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
+    assertEquals(0, uncachedStorage().getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
 
     ProgramEntity domainEntity2 = newDomain();
     newRealizationEntity("rule", domainEntity2.getId());
-    assertEquals(1, realizationDAO.getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
+    assertEquals(1, uncachedStorage().getLeaderboardRank(IdentityType.USER, Long.parseLong(TEST_USER_EARNER)));
 
-    assertEquals(1, realizationDAO.getLeaderboardRankByDates(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), fromDate, toDate));
-    assertEquals(0, realizationDAO.getLeaderboardRankByDates(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), toDate, toDate));
+    assertEquals(1, uncachedStorage().getLeaderboardRankByDates(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), fromDate, toDate));
+    assertEquals(0, uncachedStorage().getLeaderboardRankByDates(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), toDate, toDate));
 
-    assertEquals(1, realizationDAO.getLeaderboardRankByProgramIds(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), domainEntity2.getId()));
-    assertEquals(0, realizationDAO.getLeaderboardRankByProgramIds(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), domainEntity1.getId()));
+    assertEquals(1, uncachedStorage().getLeaderboardRankByProgramIds(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), domainEntity2.getId()));
+    assertEquals(0, uncachedStorage().getLeaderboardRankByProgramIds(IdentityType.USER, Long.parseLong(TEST_USER_EARNER), domainEntity1.getId()));
 
     assertEquals(0,
-                 realizationDAO.getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
+                 uncachedStorage().getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
                                                                        Long.parseLong(TEST_USER_EARNER),
                                                                        fromDate,
                                                                        toDate,
                                                                        domainEntity1.getId()));
     assertEquals(0,
-                 realizationDAO.getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
+                 uncachedStorage().getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
                                                                        Long.parseLong(TEST_USER_EARNER),
                                                                        toDate,
                                                                        toDate,
                                                                        domainEntity2.getId()));
     assertEquals(1,
-                 realizationDAO.getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
+                 uncachedStorage().getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
                                                                        Long.parseLong(TEST_USER_EARNER),
                                                                        fromDate,
                                                                        toDate,
                                                                        domainEntity2.getId()));
     assertEquals(0,
-                 realizationDAO.getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
+                 uncachedStorage().getLeaderboardRankByDatesAndProgramIds(IdentityType.USER,
                                                                        Long.parseLong(TEST_USER_EARNER),
                                                                        toDate,
                                                                        toDate,
                                                                        domainEntity1.getId()));
   }
 
+  private RealizationStorage uncachedStorage() {
+    return new RealizationStorage(programStorage, ruleStorage, realizationDAO);
+  }
+
   @Test
   public void testGetLeaderboard() {
-    assertEquals(0, realizationDAO.getLeaderboard(IdentityType.USER, 0, 10).size());
+    assertEquals(0, realizationDAO.getLeaderboard(IdentityType.USER).size());
     ProgramEntity domainEntity = newDomain();
     RealizationEntity realizationEntity = newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
-    List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10);
+    List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.get(0).getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 3L, leaderboardList.get(0).getReputationScore());
     realizationEntity.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity);
-    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10);
+    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.get(0).getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 2L, leaderboardList.get(0).getReputationScore());
@@ -129,24 +134,24 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
     String earnerId = String.valueOf(earnerEntity.getId());
     try {
       newRealizationByRuleByEarnerId(rule, earnerId);
-      List<String> earners = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10)
+      List<String> earners = realizationDAO.getLeaderboard(IdentityType.USER)
                                            .stream()
                                            .map(StandardLeaderboard::getEarnerId)
                                            .toList();
       assertTrue(earners.contains(earnerId));
-      assertEquals(1, realizationDAO.getLeaderboardRank(IdentityType.USER, earnerEntity.getId()));
+      assertEquals(1, uncachedStorage().getLeaderboardRank(IdentityType.USER, earnerEntity.getId()));
 
       // a deactivated (or deleted) account must leave the leaderboard and its ranking
       earnerEntity = identityDAO.find(earnerEntity.getId());
       earnerEntity.setEnabled(false);
       identityDAO.update(earnerEntity);
       restartTransaction();
-      earners = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10)
+      earners = realizationDAO.getLeaderboard(IdentityType.USER)
                               .stream()
                               .map(StandardLeaderboard::getEarnerId)
                               .toList();
       assertFalse(earners.contains(earnerId));
-      assertEquals(0, realizationDAO.getLeaderboardRank(IdentityType.USER, earnerEntity.getId()));
+      assertEquals(0, uncachedStorage().getLeaderboardRank(IdentityType.USER, earnerEntity.getId()));
     } finally {
       identityDAO.delete(identityDAO.find(earnerEntity.getId()));
       restartTransaction();
@@ -170,27 +175,23 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
     ProgramEntity domainEntity = newDomain();
     assertEquals(0,
                  realizationDAO.getLeaderboardByDatesAndProgramIds(fromDate,
-                                                                  new Date(),
-                                                                  IdentityType.USER,
-                                                                  0,
-                                                                  10,
-                                                                  domainEntity.getId())
+                                                                   new Date(),
+                                                                   IdentityType.USER,
+                                                                   domainEntity.getId())
                                .size());
     RealizationEntity realizationEntity = newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboardByDatesAndProgramIds(fromDate,
-                                                                                                 new Date(),
-                                                                                                 IdentityType.USER,
-                                                                                                 0,
-                                                                                                 10,
-                                                                                                 domainEntity.getId());
+                                                                                                  new Date(),
+                                                                                                  IdentityType.USER,
+                                                                                                  domainEntity.getId());
     assertEquals(leaderboardList.size(), 1);
     assertEquals(leaderboardList.getFirst().getEarnerId(), TEST_USER_EARNER);
     assertEquals(leaderboardList.getFirst().getReputationScore(), Integer.parseInt(TEST_SCORE) * 3L);
     realizationEntity.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity);
-    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10);
+    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER);
     assertEquals(leaderboardList.size(), 1);
     assertEquals(leaderboardList.getFirst().getEarnerId(), TEST_USER_EARNER);
     assertEquals(leaderboardList.getFirst().getReputationScore(), Integer.parseInt(TEST_SCORE) * 2L);
@@ -199,20 +200,18 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
   @Test
   public void testFindAllActionsHistoryByDomain() {
     ProgramEntity domainEntity = newDomain();
-    assertEquals(0, realizationDAO.getLeaderboardByProgramIds(IdentityType.USER, 0, 10, domainEntity.getId()).size());
+    assertEquals(0, realizationDAO.getLeaderboardByProgramIds(IdentityType.USER, domainEntity.getId()).size());
     RealizationEntity realizationEntity = newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboardByProgramIds(IdentityType.USER,
-                                                                                          0,
-                                                                                          10,
                                                                                           domainEntity.getId());
     assertEquals(leaderboardList.size(), 1);
     assertEquals(leaderboardList.get(0).getEarnerId(), TEST_USER_EARNER);
     assertEquals(leaderboardList.get(0).getReputationScore(), Integer.parseInt(TEST_SCORE) * 3L);
     realizationEntity.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity);
-    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER, 0, 10);
+    leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER);
     assertEquals(leaderboardList.size(), 1);
     assertEquals(leaderboardList.get(0).getEarnerId(), TEST_USER_EARNER);
     assertEquals(leaderboardList.get(0).getReputationScore(), Integer.parseInt(TEST_SCORE) * 2L);
@@ -220,22 +219,20 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
 
   @Test
   public void testFindAllActionsHistoryByDate() {
-    assertEquals(realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER, 0, 10).size(), 0);
+    assertEquals(realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER).size(), 0);
     ProgramEntity domainEntity = newDomain();
     RealizationEntity realizationEntity = newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboardByDates(fromDate,
                                                                                      new Date(),
-                                                                                     IdentityType.USER,
-                                                                                     0,
-                                                                                     10);
+                                                                                     IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.getFirst().getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 3L, leaderboardList.getFirst().getReputationScore());
     realizationEntity.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity);
-    leaderboardList = realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER, 0, 10);
+    leaderboardList = realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.getFirst().getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 2, leaderboardList.getFirst().getReputationScore());
@@ -275,18 +272,18 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
 
   @Test
   public void testFindAllActionsHistory() {
-    assertEquals(realizationDAO.getLeaderboard(IdentityType.USER, 0, LIMIT).size(), 0);
+    assertEquals(realizationDAO.getLeaderboard(IdentityType.USER).size(), 0);
     ProgramEntity domainEntity = newDomain();
     RealizationEntity realizationEntity = newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
     newRealizationEntity("rule", domainEntity.getId());
-    List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER, 0, LIMIT);
+    List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboard(IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.getFirst().getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 3L, leaderboardList.getFirst().getReputationScore());
     realizationEntity.setStatus(RealizationStatus.REJECTED);
     realizationDAO.update(realizationEntity);
-    leaderboardList = realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER, 0, 10);
+    leaderboardList = realizationDAO.getLeaderboardByDates(fromDate, new Date(), IdentityType.USER);
     assertEquals(1, leaderboardList.size());
     assertEquals(TEST_USER_EARNER, leaderboardList.getFirst().getEarnerId());
     assertEquals(Integer.parseInt(TEST_SCORE) * 2L, leaderboardList.getFirst().getReputationScore());
@@ -296,11 +293,9 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
   public void testFindActionsHistoryByDateByDomain() {
     ProgramEntity domainEntity = newDomain();
     assertEquals(realizationDAO.getLeaderboardByDatesAndProgramIds(fromDate,
-                                                                  new Date(),
-                                                                  IdentityType.USER,
-                                                                  0,
-                                                                  LIMIT,
-                                                                  domainEntity.getId())
+                                                                   new Date(),
+                                                                   IdentityType.USER,
+                                                                   domainEntity.getId())
                                .size(),
                  0);
     newRealizationEntity("rule", domainEntity.getId());
@@ -309,8 +304,6 @@ public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
     List<StandardLeaderboard> leaderboardList = realizationDAO.getLeaderboardByDatesAndProgramIds(fromDate,
                                                                                                   new Date(),
                                                                                                   IdentityType.USER,
-                                                                                                  0,
-                                                                                                  LIMIT,
                                                                                                   domainEntity.getId());
     assertEquals(leaderboardList.size(), 1);
     assertEquals(leaderboardList.getFirst().getEarnerId(), TEST_USER_EARNER);

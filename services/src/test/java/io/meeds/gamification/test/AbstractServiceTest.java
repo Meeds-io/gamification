@@ -287,6 +287,7 @@ public abstract class AbstractServiceTest extends BaseExoTestCase { // NOSONAR
     cacheService.getCacheInstance(RuleCachedStorage.RULE_CACHE_NAME);
     cacheService.getCacheInstance(RealizationCachedStorage.REALIZATION_CACHE_NAME);
     cacheService.getCacheInstance(ProgramCachedStorage.PROGRAM_CACHE_NAME);
+    clearLeaderboardCache();
     begin();
   }
 
@@ -308,8 +309,15 @@ public abstract class AbstractServiceTest extends BaseExoTestCase { // NOSONAR
       eventDAO.deleteAll();
       programStorage.clearCache();
       ruleStorage.clearCache();
+      clearLeaderboardCache();
       end();
     }
+  }
+
+  protected void clearLeaderboardCache() {
+    ExoContainerContext.getService(CacheService.class)
+                       .getCacheInstance(RealizationCachedStorage.LEADERBOARD_CACHE_NAME)
+                       .clearCache();
   }
 
   protected void registry(Class<?> resourceClass) {

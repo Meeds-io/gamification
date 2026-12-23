@@ -38,125 +38,122 @@ import lombok.EqualsAndHashCode;
 
 @Entity(name = "RealizationEntity")
 @Table(name = "GAMIFICATION_ACTIONS_HISTORY")
+/*
+ * A total is what an earner holds in the matching leaderboard, null for an
+ * earner that is not listed. A leaderboard checks that an identity is enabled
+ * once per earner, on the grouped rows.
+ */
 @NamedQuery(
-  name = "RealizationEntity.getLeaderboardRank",
+  name = "RealizationEntity.getLeaderboardTotal",
   query = """
-    SELECT r.rankIndex FROM (
-      SELECT ROW_NUMBER() OVER() AS rankIndex, l.earnerId AS earnerId FROM (
-        SELECT
-          g.earnerId AS earnerId,
-          SUM(g.actionScore) AS total
-        FROM RealizationEntity AS g
-        WHERE g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))
-        AND g.status = :status
-        GROUP BY g.earnerId
-        ORDER BY total DESC
-     ) AS l
-   ) AS r
-   WHERE r.earnerId = :earnerId
+    SELECT SUM(g.actionScore)
+    FROM RealizationEntity g
+    WHERE g.earnerId = :earnerId
+    AND g.earnerType = :earnerType
+    AND g.status = :status
+    AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = :earnerId AND (i.enabled = false OR i.deleted = true))
   """
 )
 @NamedQuery(
-  name = "RealizationEntity.getLeaderboardRankByDatesAndProgramIds",
+  name = "RealizationEntity.getLeaderboardTotalByDatesAndProgramIds",
   query = """
-    SELECT r.rankIndex FROM (
-      SELECT ROW_NUMBER() OVER() AS rankIndex, l.earnerId AS earnerId FROM (
-        SELECT
-          g.earnerId AS earnerId,
-          SUM(g.actionScore) AS total
-        FROM RealizationEntity AS g
-        WHERE g.createdDate >= :fromDate
-        AND g.createdDate < :toDate
-        AND g.domainEntity.id IN (:programIds)
-        AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))
-        AND g.status = :status
-        GROUP BY g.earnerId
-        ORDER BY total DESC
-     ) AS l
-   ) AS r
-   WHERE r.earnerId = :earnerId
+    SELECT SUM(g.actionScore)
+    FROM RealizationEntity g
+    WHERE g.earnerId = :earnerId
+    AND g.earnerType = :earnerType
+    AND g.status = :status
+    AND g.createdDate >= :fromDate
+    AND g.createdDate < :toDate
+    AND g.domainEntity.id IN (:programIds)
+    AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = :earnerId AND (i.enabled = false OR i.deleted = true))
   """
 )
 @NamedQuery(
-  name = "RealizationEntity.getLeaderboardRankByProgramIds",
+  name = "RealizationEntity.getLeaderboardTotalByProgramIds",
   query = """
-    SELECT r.rankIndex FROM (
-      SELECT ROW_NUMBER() OVER() AS rankIndex, l.earnerId AS earnerId FROM (
-        SELECT
-          g.earnerId AS earnerId,
-          SUM(g.actionScore) AS total
-        FROM RealizationEntity AS g
-        WHERE g.domainEntity.id IN (:programIds)
-        AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))
-        AND g.status = :status
-        GROUP BY g.earnerId
-        ORDER BY total DESC
-     ) AS l
-   ) AS r
-   WHERE r.earnerId = :earnerId
+    SELECT SUM(g.actionScore)
+    FROM RealizationEntity g
+    WHERE g.earnerId = :earnerId
+    AND g.earnerType = :earnerType
+    AND g.status = :status
+    AND g.domainEntity.id IN (:programIds)
+    AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = :earnerId AND (i.enabled = false OR i.deleted = true))
   """
 )
 @NamedQuery(
-  name = "RealizationEntity.getLeaderboardRankByDates",
+  name = "RealizationEntity.getLeaderboardTotalByDates",
   query = """
-    SELECT r.rankIndex FROM (
-      SELECT ROW_NUMBER() OVER() AS rankIndex, l.earnerId AS earnerId FROM (
-        SELECT
-          g.earnerId AS earnerId,
-          SUM(g.actionScore) AS total
-        FROM RealizationEntity AS g
-        WHERE g.createdDate >= :fromDate
-        AND g.createdDate < :toDate
-        AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))
-        AND g.status = :status
-        GROUP BY g.earnerId
-        ORDER BY total DESC
-     ) AS l
-   ) AS r
-   WHERE r.earnerId = :earnerId
+    SELECT SUM(g.actionScore)
+    FROM RealizationEntity g
+    WHERE g.earnerId = :earnerId
+    AND g.earnerType = :earnerType
+    AND g.status = :status
+    AND g.createdDate >= :fromDate
+    AND g.createdDate < :toDate
+    AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = :earnerId AND (i.enabled = false OR i.deleted = true))
   """
 )
 @NamedQuery(
   name = "RealizationEntity.getLeaderboard",
-  query = "SELECT new io.meeds.gamification.model.StandardLeaderboard(g.earnerId as earnerId, SUM(g.actionScore) as total)"
-    + " FROM RealizationEntity g"
-    + " WHERE g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))"
-    + " AND g.status = :status"
-    + " GROUP BY g.earnerId"
-    + " ORDER BY total DESC, earnerId DESC"
+  query = """
+    SELECT new io.meeds.gamification.model.StandardLeaderboard(l.earnerId, l.total)
+    FROM (
+      SELECT g.earnerId AS earnerId, SUM(g.actionScore) AS total
+      FROM RealizationEntity AS g
+      WHERE g.earnerType = :earnerType
+      AND g.status = :status
+      GROUP BY g.earnerId
+    ) AS l
+    WHERE NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = l.earnerId AND (i.enabled = false OR i.deleted = true))
+  """
 )
 @NamedQuery(
   name = "RealizationEntity.getLeaderboardByDateAndProgramIds",
-  query = "SELECT new io.meeds.gamification.model.StandardLeaderboard(g.earnerId as earnerId, SUM(g.actionScore) as total)"
-    + " FROM RealizationEntity g"
-    + " WHERE g.createdDate >= :fromDate"
-    + " AND g.createdDate < :toDate"
-    + " AND g.domainEntity.id IN (:programIds)"
-    + " AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))"
-    + " AND g.status = :status"
-    + " GROUP BY  g.earnerId"
-    + " ORDER BY total DESC, earnerId DESC"
+  query = """
+    SELECT new io.meeds.gamification.model.StandardLeaderboard(l.earnerId, l.total)
+    FROM (
+      SELECT g.earnerId AS earnerId, SUM(g.actionScore) AS total
+      FROM RealizationEntity AS g
+      WHERE g.createdDate >= :fromDate
+      AND g.createdDate < :toDate
+      AND g.domainEntity.id IN (:programIds)
+      AND g.earnerType = :earnerType
+      AND g.status = :status
+      GROUP BY g.earnerId
+    ) AS l
+    WHERE NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = l.earnerId AND (i.enabled = false OR i.deleted = true))
+  """
 )
 @NamedQuery(
   name = "RealizationEntity.getLeaderboardByProgramIds",
-  query = "SELECT new io.meeds.gamification.model.StandardLeaderboard(g.earnerId as earnerId, SUM(g.actionScore) as total)"
-    + " FROM RealizationEntity g"
-    + " WHERE g.domainEntity.id IN (:programIds)"
-    + " AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))"
-    + " AND g.status = :status"
-    + " GROUP BY g.earnerId"
-    + " ORDER BY total DESC, earnerId DESC"
+  query = """
+    SELECT new io.meeds.gamification.model.StandardLeaderboard(l.earnerId, l.total)
+    FROM (
+      SELECT g.earnerId AS earnerId, SUM(g.actionScore) AS total
+      FROM RealizationEntity AS g
+      WHERE g.domainEntity.id IN (:programIds)
+      AND g.earnerType = :earnerType
+      AND g.status = :status
+      GROUP BY g.earnerId
+    ) AS l
+    WHERE NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = l.earnerId AND (i.enabled = false OR i.deleted = true))
+  """
 )
 @NamedQuery(
   name = "RealizationEntity.getLeaderboardByDate",
-  query = "SELECT new io.meeds.gamification.model.StandardLeaderboard(g.earnerId as earnerId, SUM(g.actionScore) as total)"
-    + " FROM RealizationEntity g"
-    + " WHERE g.createdDate >= :fromDate"
-    + " AND g.createdDate < :toDate"
-    + " AND g.earnerType = :earnerType AND NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = g.earnerId AND (i.enabled = false OR i.deleted = true))"
-    + " AND g.status = :status"
-    + " GROUP BY g.earnerId"
-    + " ORDER BY total DESC, earnerId DESC"
+  query = """
+    SELECT new io.meeds.gamification.model.StandardLeaderboard(l.earnerId, l.total)
+    FROM (
+      SELECT g.earnerId AS earnerId, SUM(g.actionScore) AS total
+      FROM RealizationEntity AS g
+      WHERE g.createdDate >= :fromDate
+      AND g.createdDate < :toDate
+      AND g.earnerType = :earnerType
+      AND g.status = :status
+      GROUP BY g.earnerId
+    ) AS l
+    WHERE NOT EXISTS (SELECT i.id FROM SocIdentityEntity i WHERE i.id = l.earnerId AND (i.enabled = false OR i.deleted = true))
+  """
 )
 
 @NamedQuery(

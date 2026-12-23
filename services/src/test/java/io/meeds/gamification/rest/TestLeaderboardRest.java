@@ -159,6 +159,30 @@ public class TestLeaderboardRest extends AbstractServiceTest {// NOSONAR
   }
 
   @Test
+  public void testAskingEarnerSeesTheirNewPointsAtOnce() throws Exception {
+    populateData();
+    startSessionAs("root1");
+    String url = BASE_URL + "?period=ALL&limit=10&identityId=2";
+
+    List<LeaderboardInfo> leaderboardInfos = (List<LeaderboardInfo>) getResponse("GET", getURLResource(url), null).getEntity();
+    assertEquals(2, leaderboardInfos.size());
+    assertEquals(2, leaderboardInfos.get(1).getIdentityId());
+    assertEquals(150, leaderboardInfos.get(1).getScore());
+
+    RuleEntity rule = newRule("rule4", programId1);
+    newRealizationByRuleByEarnerId(rule, "2");
+    newRealizationByRuleByEarnerId(rule, "2");
+
+    leaderboardInfos = (List<LeaderboardInfo>) getResponse("GET", getURLResource(url), null).getEntity();
+    assertEquals(2, leaderboardInfos.size());
+    assertEquals(2, leaderboardInfos.get(0).getIdentityId());
+    assertEquals(1, leaderboardInfos.get(0).getRank());
+    assertEquals(250, leaderboardInfos.get(0).getScore());
+    assertEquals(1, leaderboardInfos.get(1).getIdentityId());
+    assertEquals(2, leaderboardInfos.get(1).getRank());
+  }
+
+  @Test
   public void testGetLeaderboardByAnonymous() throws Exception {
     newRealizationDTO();
     newRealizationDTO();

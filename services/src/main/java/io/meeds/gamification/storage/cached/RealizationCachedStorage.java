@@ -29,6 +29,8 @@ import io.meeds.gamification.model.RealizationDTO;
 import io.meeds.gamification.storage.ProgramStorage;
 import io.meeds.gamification.storage.RealizationStorage;
 import io.meeds.gamification.storage.RuleStorage;
+import io.meeds.gamification.storage.cached.model.LeaderboardKey;
+import io.meeds.gamification.storage.cached.model.LeaderboardRanking;
 
 public class RealizationCachedStorage extends RealizationStorage {
 
@@ -38,7 +40,17 @@ public class RealizationCachedStorage extends RealizationStorage {
 
   public static final int                              REALIZATION_SCORE_CONTEXT = 1;
 
+  public static final String                           LEADERBOARD_CACHE_NAME    = "gamification.leaderboard";
+
+  /**
+   * How long a ranking is served, whatever the cache of that name is configured
+   * to keep
+   */
+  public static final long                             LEADERBOARD_MAX_AGE       = 300000L;
+
   private FutureExoCache<Serializable, Object, Object> realizationFutureCache;
+
+  private FutureExoCache<LeaderboardKey, LeaderboardRanking, Object> leaderboardFutureCache;
 
   public RealizationCachedStorage(ProgramStorage programStorage,
                                   RuleStorage ruleStorage,
@@ -60,6 +72,22 @@ public class RealizationCachedStorage extends RealizationStorage {
       }
     };
     this.realizationFutureCache = new FutureExoCache<>(realizationLoader, realizationCache);
+    this.leaderboardFutureCache = newLeaderboardFutureCache(cacheService.getCacheInstance(LEADERBOARD_CACHE_NAME));
+  }
+
+  /**
+   * A ranking is kept for {@link #LEADERBOARD_MAX_AGE}, on each node on its own.
+   * Unlike the other entries of this class, no write evicts it: the lists and
+   * the ranks may show the points of others, and keep a disabled or deleted
+   * earner, that long.
+   */
+  @Override
+  protected LeaderboardRanking getRanking(LeaderboardKey key) {
+    return leaderboardFutureCache.get(null, key);
+  }
+
+  protected long now() {
+    return System.currentTimeMillis();
   }
 
   @Override
@@ -89,6 +117,20 @@ public class RealizationCachedStorage extends RealizationStorage {
       this.realizationFutureCache.remove(realization.getEarnerId());
     }
     return realization;
+  }
+
+  private FutureExoCache<LeaderboardKey, LeaderboardRanking, Object>
+      newLeaderboardFutureCache(ExoCache<LeaderboardKey, LeaderboardRanking> cache) {
+    Loader<LeaderboardKey, LeaderboardRanking, Object> loader = (context, key) -> loadRanking(key, now());
+    return new FutureExoCache<>(loader, cache) {
+      @Override
+      public LeaderboardRanking get(LeaderboardKey key) {
+        // An entry past its age is a miss, loaded once and put over the old one:
+        // a removal would be broadcast to the other nodes of a cluster
+        LeaderboardRanking ranking = super.get(key);
+        return ranking == null || now() - ranking.getLoadedAt() >= LEADERBOARD_MAX_AGE ? null : ranking;
+      }
+    };
   }
 
 }
