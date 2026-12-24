@@ -56,6 +56,7 @@ import io.meeds.gamification.rest.TestProgramRest;
 import io.meeds.gamification.rest.TestRealizationRest;
 import io.meeds.gamification.rest.TestRuleRest;
 import io.meeds.gamification.rest.TestUserReputationEndpoint;
+import io.meeds.gamification.rest.builder.ProgramBuilderTest;
 import io.meeds.gamification.scheduled.ProgramAutoDisableJobTest;
 import io.meeds.gamification.search.RuleSearchConnectorTest;
 import io.meeds.gamification.storage.AnnouncementStorageTest;
@@ -96,6 +97,7 @@ import io.meeds.gamification.web.filter.PublicActionAccessFilterTest;
     ConnectorServiceTest.class,
     UtilsTest.class,
     TestProgramRest.class,
+    ProgramBuilderTest.class,
     TestUserReputationEndpoint.class,
     TestLeaderboardRest.class,
     TestBadgeRest.class,

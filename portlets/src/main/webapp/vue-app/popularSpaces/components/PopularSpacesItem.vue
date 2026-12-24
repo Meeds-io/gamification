@@ -78,7 +78,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           {{ $t('popularSpaces.button.cancelRequest') }}
         </span>
       </v-btn>
-      <template v-else-if="!space.isMember || skeleton">
+      <template v-else-if="(!space.isMember && space.canJoinSubspace !== false) || skeleton">
         <v-btn
           v-if="space.subscription === 'open'"
           :disabled="skeleton"
@@ -164,10 +164,7 @@ export default {
       this.sendingAction = true;
       this.$spaceService.join(this.space.id)
         .then(() => this.$emit('refresh'))
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.error('Error processing action', e);
-        })
+        .catch(this.handleJoinError)
         .finally(() => {
           this.sendingAction = false;
         });
@@ -176,13 +173,18 @@ export default {
       this.sendingAction = true;
       this.$spaceService.requestJoin(this.space.id)
         .then(() => this.$emit('refresh'))
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.error('Error processing action', e);
-        })
+        .catch(this.handleJoinError)
         .finally(() => {
           this.sendingAction = false;
         });
+    },
+    handleJoinError(e) {
+      if (e?.message === 'space.parentMembershipRequired') {
+        this.$root.$emit('alert-message', this.$t('UISpaceAccess.subspace.memberRestrict'), 'error');
+      } else {
+        // eslint-disable-next-line no-console
+        console.error('Error processing action', e);
+      }
     },
     cancelRequest() {
       this.sendingAction = true;

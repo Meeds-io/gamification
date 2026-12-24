@@ -126,6 +126,11 @@ public class SpaceServiceMock implements SpaceService {
                              || SPACE_MANAGERS.contains(userId));
   }
 
+  @Override
+  public boolean canJoinSubspace(Space space, String username) {
+    return true;
+  }
+
   public boolean canViewSpace(Space space, String userId) {
     return isMember(space, userId);
   }

@@ -119,7 +119,7 @@
                 @sent="close" />
             </v-col>
             <v-col
-              v-else-if="!isDisabled && !isProgramMember"
+              v-else-if="!isDisabled && !isProgramMember && canJoinProgramSpace"
               cols="12"
               class="px-0 d-flex rule-not-member">
               <v-btn
@@ -137,6 +137,17 @@
                   {{ $t('rule.detail.participate') }}
                 </span>
               </v-btn>
+            </v-col>
+            <v-col
+              v-else-if="!isDisabled && !isProgramMember"
+              cols="12"
+              class="px-0 py-6 rule-cannot-join-space">
+              <div class="d-flex align-center justify-center">
+                <v-icon size="26" class="error--text me-2">
+                  fas fa-times-circle
+                </v-icon>
+                <span>{{ $t('UISpaceAccess.subspace.memberRestrict') }}</span>
+              </div>
             </v-col>
             <v-col
               v-else-if="hasValidityMessage"
@@ -246,6 +257,9 @@ export default {
     },
     isProgramMember() {
       return this.rule?.userInfo?.member;
+    },
+    canJoinProgramSpace() {
+      return this.rule?.userInfo?.canJoinSpace !== false;
     },
     expandedView() {
       return !this.$root.isMobile && this.expanded;
@@ -541,7 +555,9 @@ export default {
       this.joining = true;
       return this.$spaceService.join(this.spaceId)
         .then(() => this.$root.$emit('alert-message', this.$t('rule.detail.successfullyJoined'), 'success'))
-        .catch(() => this.$root.$emit('alert-message', this.$t('rule.detail.errorJoining'), 'error'))
+        .catch(e => this.$root.$emit('alert-message', this.$t(e?.message === 'space.parentMembershipRequired'
+          ? 'UISpaceAccess.subspace.memberRestrict'
+          : 'rule.detail.errorJoining'), 'error'))
         .then(() => this.openById(this.rule.id))
         .finally(() => this.joining = false);
     },
