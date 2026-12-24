@@ -16,10 +16,16 @@
  */
 package io.meeds.gamification.storage;
 
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.io.Serializable;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -27,12 +33,16 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.services.cache.CacheService;
+import org.exoplatform.services.cache.ExoCache;
 import org.exoplatform.services.cache.concurrent.ConcurrentFIFOExoCache;
 
 import io.meeds.gamification.dao.ConnectorAccountDAO;
 import io.meeds.gamification.entity.ConnectorAccountEntity;
+import io.meeds.gamification.model.ConnectorAccount;
 import io.meeds.gamification.storage.cached.ConnectorAccountCachedStorage;
+import io.meeds.gamification.storage.cached.model.ConnectorAccountCachedKey;
 import io.meeds.gamification.test.AbstractServiceTest;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
@@ -46,10 +56,12 @@ public class ConnectorAccountStorageTest extends AbstractServiceTest {
 
   ConnectorAccountCachedStorage connectorAccountStorage;
 
+  ExoCache<Serializable, Object> cache;
+
   @Before
   public void setUp() throws Exception { // NOSONAR
-    when(cacheService.getCacheInstance(any())).thenAnswer(invocation -> new ConcurrentFIFOExoCache<>(invocation.getArgument(0),
-                                                                                                     500));
+    cache = spy(new ConcurrentFIFOExoCache<>("gamification.connectors", 500));
+    when(cacheService.getCacheInstance(any())).thenAnswer(invocation -> cache);
     connectorAccountStorage = new ConnectorAccountCachedStorage(connectorAccountDAO, cacheService);
   }
 
@@ -90,6 +102,171 @@ public class ConnectorAccountStorageTest extends AbstractServiceTest {
     verify(connectorAccountDAO, times(2)).getConnectorRemoteId("connectorName", 2L);
 
     connectorAccountStorage.getUserIdentityId("connectorName", "connectorRemoteId");
-    verify(connectorAccountDAO, times(1)).getAssociatedUserIdentityId("connectorName", "connectorRemoteId");
+    // Once to load, once to find the user of the deleted account, once to reload the evicted entry
+    verify(connectorAccountDAO, times(3)).getAssociatedUserIdentityId("connectorName", "connectorRemoteId");
+  }
+
+  @Test
+  public void testNoLinkedAccountIsReadOnce() {
+    for (int i = 0; i < 3; i++) {
+      for (String connectorName : new String[] { "github", "twitter" }) {
+        assertNull(connectorAccountStorage.getConnectorRemoteId(connectorName, 2L));
+        assertNull(connectorAccountStorage.getConnectorAccount(connectorName, 2L));
+      }
+    }
+    verify(connectorAccountDAO, times(1)).getConnectorRemoteId("github", 2L);
+    verify(connectorAccountDAO, times(1)).getConnectorRemoteId("twitter", 2L);
+    verify(connectorAccountDAO, times(1)).getConnectorAccountByNameAndUserId("github", 2L);
+    verify(connectorAccountDAO, times(1)).getConnectorAccountByNameAndUserId("twitter", 2L);
+  }
+
+  @Test
+  public void testLinkedAccountIsReturnedUnchanged() {
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    when(connectorAccountDAO.getConnectorRemoteId("github", 2L)).thenReturn("remote");
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenReturn(entity);
+    when(connectorAccountDAO.getAssociatedUserIdentityId("github", "remote")).thenReturn(2L);
+
+    for (int i = 0; i < 2; i++) {
+      assertEquals("remote", connectorAccountStorage.getConnectorRemoteId("github", 2L));
+      assertEquals("remote", connectorAccountStorage.getConnectorAccount("github", 2L).getRemoteId());
+      assertEquals(2L, connectorAccountStorage.getUserIdentityId("github", "remote"));
+    }
+    verify(connectorAccountDAO, times(1)).getConnectorRemoteId("github", 2L);
+    verify(connectorAccountDAO, times(1)).getConnectorAccountByNameAndUserId("github", 2L);
+    verify(connectorAccountDAO, times(1)).getAssociatedUserIdentityId("github", "remote");
+  }
+
+  @Test
+  public void testLinkingAnAccountEvictsTheEntriesOfTheUserAndOfTheRemoteId() throws Exception {
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+    assertEquals(0L, connectorAccountStorage.getUserIdentityId("github", "remote"));
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 3L));
+
+    connectorAccountStorage.saveConnectorAccount(new ConnectorAccount("github", "remote", 2L));
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    when(connectorAccountDAO.getConnectorRemoteId("github", 2L)).thenReturn("remote");
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenReturn(entity);
+    when(connectorAccountDAO.getAssociatedUserIdentityId("github", "remote")).thenReturn(2L);
+
+    assertEquals("remote", connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertEquals("remote", connectorAccountStorage.getConnectorAccount("github", 2L).getRemoteId());
+    assertEquals(2L, connectorAccountStorage.getUserIdentityId("github", "remote"));
+    // The other users keep their entries
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 3L));
+    verify(connectorAccountDAO, times(1)).getConnectorRemoteId("github", 3L);
+  }
+
+  @Test
+  public void testRefusedLinkEvictsTheEntries() {
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+    // The remote id is already linked to another user
+    when(connectorAccountDAO.getAssociatedUserIdentityId("github", "remote")).thenReturn(3L);
+
+    assertThrows(ObjectAlreadyExistsException.class,
+                 () -> connectorAccountStorage.saveConnectorAccount(new ConnectorAccount("github", "remote", 2L)));
+
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+    assertEquals(3L, connectorAccountStorage.getUserIdentityId("github", "remote"));
+    verify(connectorAccountDAO, times(2)).getConnectorRemoteId("github", 2L);
+    verify(connectorAccountDAO, times(2)).getConnectorAccountByNameAndUserId("github", 2L);
+    verify(connectorAccountDAO, times(2)).getAssociatedUserIdentityId("github", "remote");
+  }
+
+  @Test
+  public void testFailedEvictionClearsTheCache() throws Exception {
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+    doThrow(new IllegalStateException("Eviction failure")).when(cache)
+                                                          .remove(new ConnectorAccountCachedKey("github", 2L, false));
+
+    connectorAccountStorage.saveConnectorAccount(new ConnectorAccount("github", "remote", 2L));
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    when(connectorAccountDAO.getConnectorRemoteId("github", 2L)).thenReturn("remote");
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenReturn(entity);
+
+    assertEquals("remote", connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertEquals("remote", connectorAccountStorage.getConnectorAccount("github", 2L).getRemoteId());
+  }
+
+  @Test
+  public void testUnlinkingAnAccountEvictsTheEntriesOfTheUser() {
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenReturn(entity);
+    when(connectorAccountDAO.getConnectorAccountByNameAndRemoteId("github", "remote")).thenReturn(entity);
+    when(connectorAccountDAO.getAssociatedUserIdentityId("github", "remote")).thenReturn(2L);
+    // Only the account of the user is cached, not its remote id
+    assertNotNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+
+    connectorAccountStorage.deleteConnectorAccount("github", "remote");
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenReturn(null);
+
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+  }
+
+  @Test
+  public void testFailedEvictionDoesNotKeepTheAnswerOfARunningLoad() {
+    doThrow(new IllegalStateException("Eviction failure")).when(cache)
+                                                          .remove(new ConnectorAccountCachedKey("github", 2L, false));
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    AtomicBoolean linked = new AtomicBoolean();
+    when(connectorAccountDAO.getConnectorAccountByNameAndUserId("github", 2L)).thenAnswer(invocation -> {
+      if (linked.get()) {
+        return entity;
+      }
+      // The account is linked after this load has read that there is none
+      connectorAccountStorage.saveConnectorAccount(new ConnectorAccount("github", "remote", 2L));
+      linked.set(true);
+      return null;
+    });
+
+    assertNull(connectorAccountStorage.getConnectorAccount("github", 2L));
+    assertEquals("remote", connectorAccountStorage.getConnectorAccount("github", 2L).getRemoteId());
+  }
+
+  @Test
+  public void testLoadOverlappingALinkDoesNotKeepTheFormerEmptyAnswer() {
+    AtomicBoolean linked = new AtomicBoolean();
+    when(connectorAccountDAO.getConnectorRemoteId("github", 2L)).thenAnswer(invocation -> {
+      if (linked.get()) {
+        return "remote";
+      }
+      // The account is linked after this load has read that there is none
+      connectorAccountStorage.saveConnectorAccount(new ConnectorAccount("github", "remote", 2L));
+      linked.set(true);
+      return null;
+    });
+
+    assertNull(connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertEquals("remote", connectorAccountStorage.getConnectorRemoteId("github", 2L));
+  }
+
+  @Test
+  public void testLoadOverlappingAnUnlinkDoesNotBringTheFormerUserBack() {
+    ConnectorAccountEntity entity = newEntity("github", "remote", 2L);
+    AtomicBoolean unlinked = new AtomicBoolean();
+    when(connectorAccountDAO.getConnectorAccountByNameAndRemoteId("github", "remote")).thenReturn(entity);
+    when(connectorAccountDAO.getAssociatedUserIdentityId("github", "remote")).thenAnswer(invocation -> unlinked.get() ? 0L : 2L);
+    when(connectorAccountDAO.getConnectorRemoteId("github", 2L)).thenAnswer(invocation -> {
+      // The account is unlinked after this load has read it
+      connectorAccountStorage.deleteConnectorAccount("github", "remote");
+      unlinked.set(true);
+      return "remote";
+    });
+
+    assertEquals("remote", connectorAccountStorage.getConnectorRemoteId("github", 2L));
+    assertEquals(0L, connectorAccountStorage.getUserIdentityId("github", "remote"));
+  }
+
+  private ConnectorAccountEntity newEntity(String connectorName, String remoteId, long userId) {
+    ConnectorAccountEntity connectorAccountEntity = new ConnectorAccountEntity();
+    connectorAccountEntity.setId(10L);
+    connectorAccountEntity.setConnectorName(connectorName);
+    connectorAccountEntity.setRemoteId(remoteId);
+    connectorAccountEntity.setUserId(userId);
+    return connectorAccountEntity;
   }
 }
