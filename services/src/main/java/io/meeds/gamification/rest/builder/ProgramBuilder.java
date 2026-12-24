@@ -227,10 +227,13 @@ public class ProgramBuilder {
       } else {
         Space space = Utils.getSpaceById(String.valueOf(program.getSpaceId()));
         if (space != null) {
+          SpaceService spaceService = CommonsUtils.getService(SpaceService.class);
           boolean isRedactor = !anonymous
-                               && CommonsUtils.getService(SpaceService.class)
-                                              .canRedactOnSpace(space, Utils.getUserAclIdentity(username));
+                               && spaceService.canRedactOnSpace(space, Utils.getUserAclIdentity(username));
           userContext.setRedactor(isRedactor);
+          if (!anonymous && !isMember) {
+            userContext.setCanJoinSpace(spaceService.canJoinSubspace(space, username));
+          }
         }
       }
     }
