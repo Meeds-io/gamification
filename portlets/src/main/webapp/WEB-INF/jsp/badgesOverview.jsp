@@ -45,10 +45,10 @@
       eXo.env.portal.addOnLoadCallback(() => {
         window.require(['PORTLET/gamification-portlets/BadgesOverview'], app => app.init(
           <%=portletStorageId%>,
-          <%=showName%>,
-          '<%=sortBy%>',
+          <%=Boolean.parseBoolean(showName)%>,
+          <%=Utils.toScriptString(sortBy)%>,
           <%=canEdit%>,
-          '<%=pageRef%>'
+          <%=Utils.toScriptString(pageRef)%>
         ));
       });
     </script>

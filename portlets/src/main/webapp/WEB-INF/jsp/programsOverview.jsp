@@ -30,10 +30,10 @@
     <script type="text/javascript">
       window.require(['PORTLET/gamification-portlets/programsOverview'], app => app.init(
         <%=portletStorageId%>,
-        <%=limit%>,
-        '<%=sortBy%>',
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(limit, "4")%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptString(sortBy)%>,
         <%=canEdit%>,
-        '<%=pageRef%>',
+        <%=org.exoplatform.social.webui.Utils.toScriptString(pageRef)%>,
         <%=isAdministrator%>,
         <%=isProgramManager%>,
         <%=canAddProgram%>
