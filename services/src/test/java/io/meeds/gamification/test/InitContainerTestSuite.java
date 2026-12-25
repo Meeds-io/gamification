@@ -110,6 +110,7 @@ import io.meeds.gamification.web.filter.PublicActionAccessFilterTest;
     RuleSearchConnectorTest.class,
     RuleIndexingServiceConnectorTest.class,
     RuleIndexingListenerTest.class,
+    MetadataListenerTest.class,
     GamificationRelationshipListenerTest.class,
     AnalyticsAnnouncementListenerTest.class,
     AnalyticsProgramListenerTest.class,
