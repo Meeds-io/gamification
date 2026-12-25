@@ -42,14 +42,14 @@
     <script type="text/javascript">
       window.require(['PORTLET/gamification-portlets/challengesOverview'], app => app.init(
         <%=portletStorageId%>,
-        <%=lockedRulesLimit%>,
-        <%=endingRulesLimit%>,
-        <%=availableRulesLimit%>,
-        <%=upcomingRulesLimit%>,
-        '<%=sortBy%>',
-        <%=hideWidgetWhenEmpty%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(lockedRulesLimit, "2")%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(endingRulesLimit, "2")%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(availableRulesLimit, "4")%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(upcomingRulesLimit, "2")%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptString(sortBy)%>,
+        <%=Boolean.parseBoolean(hideWidgetWhenEmpty)%>,
         <%=canEdit%>,
-        '<%=pageRef%>'
+        <%=org.exoplatform.social.webui.Utils.toScriptString(pageRef)%>
       ));
     </script>
 <% } else { %>

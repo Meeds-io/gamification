@@ -38,11 +38,11 @@
     <script type="text/javascript">
       require(['PORTLET/gamification-portlets/myContributions'], app => app.init(
         '<%=portletStorageId%>',
-        '<%=myContributionsPeriod%>',
-        <%=myContributionsProgramLimit%>,
-        <%=myContributionsDisplayLegend%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptString(myContributionsPeriod)%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptNumber(myContributionsProgramLimit, "5")%>,
+        <%=Boolean.parseBoolean(myContributionsDisplayLegend)%>,
         <%=canEdit%>,
-        '<%=pageRef%>'
+        <%=org.exoplatform.social.webui.Utils.toScriptString(pageRef)%>
       ));
     </script>
   </div>

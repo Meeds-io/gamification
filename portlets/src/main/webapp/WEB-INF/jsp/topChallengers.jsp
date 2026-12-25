@@ -38,10 +38,10 @@
     <script type="text/javascript">
       window.require(['PORTLET/gamification-portlets/topChallengers'], app => app.init(
         '<%=portletStorageId%>',
-        '<%=topChallengersPeriod%>',
-        <%=topChallengersCurrentPosition%>,
+        <%=org.exoplatform.social.webui.Utils.toScriptString(topChallengersPeriod)%>,
+        <%=Boolean.parseBoolean(topChallengersCurrentPosition)%>,
         <%=canEdit%>,
-        '<%=pageRef%>'
+        <%=org.exoplatform.social.webui.Utils.toScriptString(pageRef)%>
       ));
     </script>
 <% } else { %>

@@ -32,7 +32,7 @@ String hideOwnedTab = request.getAttribute("hideOwnedTab") == null ? "false" : (
 <div class="VuetifyApp">
   <div id="EngagementCenterAchievements">
     <script type="text/javascript">
-      window.require(['PORTLET/gamification-portlets/EngagementCenterAchievements'], app => app.init(<%=isAdministrator%>, <%=isProgramManager%>, <%=hideOwnedTab%>));
+      window.require(['PORTLET/gamification-portlets/EngagementCenterAchievements'], app => app.init(<%=isAdministrator%>, <%=isProgramManager%>, <%=Boolean.parseBoolean(hideOwnedTab)%>));
     </script>
   </div>
 </div>
