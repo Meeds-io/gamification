@@ -103,7 +103,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
     </init-param>
     <init-param>
       <name>preload.resource.rest</name>
-      <value><![CDATA[/portal/rest/gamification/programs?type=ALL|/portal/rest/gamification/leaderboard?identityId={userId}&period=WEEK&limit=6]]></value>
+      <value><![CDATA[/portal/rest/gamification/programs?type=ALL|/portal/rest/gamification/leaderboard?identityId={userId}&period=week&limit=10]]></value>
     </init-param>
     <supports>
       <mime-type>text/html</mime-type>

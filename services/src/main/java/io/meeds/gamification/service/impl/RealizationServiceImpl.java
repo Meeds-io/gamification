@@ -171,6 +171,9 @@ public class RealizationServiceImpl implements RealizationService, Startable {
   @Override
   public int getLeaderboardRank(long earnerIdentityId, Date fromDate, Date toDate, Long spaceId, Long programId) {
     org.exoplatform.social.core.identity.model.Identity identity = identityManager.getIdentity(earnerIdentityId); // NOSONAR
+    if (identity == null) {
+      return 0;
+    }
     IdentityType identityType = IdentityType.getType(identity.getProviderId());
     if ((programId != null && programId > 0) || (spaceId != null && spaceId > 0)) {
       List<Long> programIds = (programId != null && programId > 0) ? Collections.singletonList(programId) :
@@ -456,6 +459,8 @@ public class RealizationServiceImpl implements RealizationService, Startable {
       }
     }
 
+    // In a users list, the asking page shows this earner with their points of now
+    long earnerId = identityType.isUser() && filter.getIdentityId() != null ? filter.getIdentityId() : 0;
     String period = filter.getPeriod();
     long programId = filter.getProgramId() == null ? 0 : filter.getProgramId();
     long spaceId = filter.getSpaceId() == null ? 0 : filter.getSpaceId();
@@ -472,21 +477,28 @@ public class RealizationServiceImpl implements RealizationService, Startable {
         leaderboardItems = realizationStorage.getLeaderboardByProgramIds(identityType,
                                                                          filter.getOffset(),
                                                                          limit,
+                                                                         earnerId,
                                                                          programIds.toArray(new Long[programIds.size()]));
       } else {
         leaderboardItems = realizationStorage.getLeaderboardByDatesByProgramIds(fromDate,
-                                                                                new Date(),
+                                                                                toDate,
                                                                                 identityType,
                                                                                 filter.getOffset(),
                                                                                 limit,
+                                                                                earnerId,
                                                                                 programIds.toArray(new Long[programIds.size()]));
       }
     } else {
       // Compute date
       if (period.equals(Period.ALL.name())) {
-        leaderboardItems = realizationStorage.getLeaderboard(identityType, filter.getOffset(), limit);
+        leaderboardItems = realizationStorage.getLeaderboard(identityType, filter.getOffset(), limit, earnerId);
       } else {
-        leaderboardItems = realizationStorage.getLeaderboardByDates(fromDate, toDate, identityType, filter.getOffset(), limit);
+        leaderboardItems = realizationStorage.getLeaderboardByDates(fromDate,
+                                                                    toDate,
+                                                                    identityType,
+                                                                    filter.getOffset(),
+                                                                    limit,
+                                                                    earnerId);
       }
     }
 

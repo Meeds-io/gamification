@@ -1163,6 +1163,8 @@ public class RealizationServiceTest extends AbstractServiceTest { // NOSONAR
                                           ACTIVITY_ID,
                                           ACTIVITY_OBJECT_TYPE);
 
+    // a list is served up to five minutes late
+    clearLeaderboardCache();
     filteredLeaderboard = realizationService.getLeaderboard(filter, null);
     assertEquals(1, filteredLeaderboard.size());
     StandardLeaderboard userLeaderboard = filteredLeaderboard.getFirst();
