@@ -18,7 +18,12 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 %>
+<%@page import="org.exoplatform.portal.application.PortalRequestContext"%>
 <%@page import="org.exoplatform.services.resources.ResourceBundleService"%>
+<%@page import="org.exoplatform.social.core.space.SpaceUtils"%>
+<%@page import="org.exoplatform.social.core.space.model.Space"%>
+<%@page import="org.exoplatform.social.webui.Utils"%>
+<%@page import="org.exoplatform.web.PortalHttpServletResponseWrapper"%>
 <%@page import="java.util.Locale"%>
 <%@page import="org.exoplatform.container.ExoContainerContext"%>
 <%@page import="java.util.ResourceBundle"%>
@@ -28,6 +33,16 @@
     bundle = ExoContainerContext.getService(ResourceBundleService.class).getResourceBundle("locale.addon.Gamification", request.getLocale());
   } catch (Exception e) {
     bundle = ExoContainerContext.getService(ResourceBundleService.class).getResourceBundle("locale.addon.Gamification", Locale.ENGLISH);
+  }
+
+  String ownerIdentityId = request.getRemoteUser() == null ? null : Utils.getOwnerIdentityId();
+  if (ownerIdentityId != null) {
+    // The browser asks the first list while the scripts load, and uses the answer only for the exact address that
+    // LeaderboardService.js#getLeaderboard asks when Tabs.vue opens, order of the parameters included
+    Space space = SpaceUtils.getSpaceByContext();
+    String spaceParameter = space == null ? "" : "spaceId=" + space.getId() + "&";
+    PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) PortalRequestContext.getCurrentInstance().getResponse();
+    responseWrapper.addHeader("Link", "</portal/rest/gamification/leaderboard?" + spaceParameter + "identityId=" + ownerIdentityId + "&period=week&limit=10>; rel=preload; as=fetch; crossorigin=use-credentials", false);
   }
 %>
 <div class="VuetifyApp">
