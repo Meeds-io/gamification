@@ -601,18 +601,24 @@ public class ProgramServiceImpl implements ProgramService {
   }
 
   private boolean isSpaceManager(long spaceId, String username) {
-    Space space = spaceService.getSpaceById(String.valueOf(spaceId));
-    return spaceService.canManageSpace(space, username);
+    return spaceService.canManageSpace(getSpace(spaceId), username);
   }
 
   private boolean isSpaceMember(long spaceId, String username) {
-    Space space = spaceService.getSpaceById(String.valueOf(spaceId));
-    return spaceService.canViewSpace(space, username);
+    return spaceService.canViewSpace(getSpace(spaceId), username);
   }
 
   private boolean isSpaceOpen(long spaceId) {
-    Space space = spaceId > 0 ? spaceService.getSpaceById(String.valueOf(spaceId)) : null;
+    Space space = getSpace(spaceId);
     return space == null || (Space.OPEN.equals(space.getRegistration()) && !Space.HIDDEN.equals(space.getVisibility()));
+  }
+
+  /**
+   * An open program has no space: nothing is looked up for it, since the cache
+   * of spaces doesn't keep that a space wasn't found.
+   */
+  private Space getSpace(long spaceId) {
+    return spaceId > 0 ? spaceService.getSpaceById(String.valueOf(spaceId)) : null;
   }
 
   private ProgramFilter computeOwnedProgramsFilter(String username, long userIdentityId) {
