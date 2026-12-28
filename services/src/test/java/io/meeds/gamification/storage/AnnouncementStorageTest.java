@@ -24,6 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
@@ -150,6 +152,7 @@ public class AnnouncementStorageTest {
     // Then
     assertNotNull(createdAnnouncement);
     assertEquals(1l, createdAnnouncement.getId());
+    verify(realizationStorage, never()).getScoreByIdentityId(any());
 
     // Cancel announcement
     // When
