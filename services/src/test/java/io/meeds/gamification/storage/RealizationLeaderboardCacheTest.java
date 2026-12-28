@@ -444,6 +444,7 @@ public class RealizationLeaderboardCacheTest extends AbstractServiceTest { // NO
     when(cache.get(any())).thenAnswer(i -> entries.get(i.getArgument(0)));
     doAnswer(i -> entries.put(i.getArgument(0), i.getArgument(1))).when(cache).putLocal(any(), any());
     CacheService cacheService = mock(CacheService.class);
+    doReturn(mock(ExoCache.class)).when(cacheService).getCacheInstance(any());
     doReturn(cache).when(cacheService).getCacheInstance(RealizationCachedStorage.LEADERBOARD_CACHE_NAME);
     RealizationStorage recordedStorage = new RealizationCachedStorage(programStorage,
                                                                       ruleStorage,
@@ -470,7 +471,7 @@ public class RealizationLeaderboardCacheTest extends AbstractServiceTest { // NO
                  mockingDetails(cache).getInvocations()
                                       .stream()
                                       .map(i -> i.getMethod().getName())
-                                      .filter(name -> !name.equals("getName"))
+                                      .filter(name -> !name.equals("getName") && !name.equals("addRemoteChangeListener"))
                                       .collect(Collectors.toSet()));
   }
 
