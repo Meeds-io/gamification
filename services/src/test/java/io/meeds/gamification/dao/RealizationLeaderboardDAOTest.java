@@ -47,7 +47,8 @@ import jakarta.persistence.Query;
 /**
  * Runs each leaderboard and rank query against the query it replaces, on one
  * data set holding tied, disabled, deleted and identity-less earners, spaces,
- * and contributions on both sides of the period borders.
+ * and contributions on both sides of the period borders. The rank of a tied
+ * earner, which had no order, is compared with their place in the list.
  */
 public class RealizationLeaderboardDAOTest extends AbstractServiceTest { // NOSONAR
 
