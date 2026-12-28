@@ -17,6 +17,8 @@
 
 package io.meeds.gamification.dao;
 
+import static org.junit.Assert.assertThrows;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,6 +47,16 @@ import io.meeds.gamification.test.AbstractServiceTest;
 import io.meeds.gamification.utils.Utils;
 
 public class RealizationDAOTest extends AbstractServiceTest { // NOSONAR
+
+  @Test
+  public void testRealizationsAreNotSortedOnTheTotalOfTheirEarner() {
+    RealizationFilter filter = new RealizationFilter();
+    filter.setSortField("globalScore");
+    assertThrows(IllegalArgumentException.class, () -> realizationDAO.findRealizationsByFilter(filter, 0, 10));
+
+    filter.setSortField("actionScore");
+    assertNotNull(realizationDAO.findRealizationsByFilter(filter, 0, 10));
+  }
 
   @Test
   public void testGetLeaderboardRank() {
