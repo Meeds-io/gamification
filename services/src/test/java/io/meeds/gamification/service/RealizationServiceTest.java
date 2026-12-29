@@ -121,6 +121,8 @@ public class RealizationServiceTest extends AbstractServiceTest { // NOSONAR
     assertEquals(adminIdentityId, realizationEntity.getReceiver());
     assertEquals(ACTIVITY_ID, realizationEntity.getObjectId());
     assertEquals(IdentityType.USER, realizationEntity.getEarnerType());
+    // No total of the earner is computed for each new realization
+    assertEquals(0, realizationEntity.getGlobalScore());
 
     realization = realizationService.createRealizations(rule.getEvent().getTitle(),
                                                         null,
