@@ -25,6 +25,7 @@
 <%@ page import="org.exoplatform.portal.application.PortalRequestContext"%>
 <%@ page import="org.exoplatform.portal.config.UserACL"%>
 <%@ page import="org.exoplatform.container.ExoContainerContext"%>
+<%@ page import="org.exoplatform.web.PortalHttpServletResponseWrapper"%>
 <%@page import="org.exoplatform.services.security.ConversationState"%>
 <%
   String profileOwnerId = Utils.getOwnerIdentityId();
@@ -36,6 +37,12 @@
   Page currentPage = PortalRequestContext.getCurrentInstance().getPage();
   boolean canEdit = ExoContainerContext.getService(UserACL.class).hasEditPermission(currentPage, ConversationState.getCurrent().getIdentity());
   String pageRef = currentPage.getPageKey().format();
+  if (request.getRemoteUser() != null) {
+    // The browser asks the badges of the profile's owner while the scripts load, and uses the answer only for the
+    // exact address that BadgesOverview.vue asks
+    PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) PortalRequestContext.getCurrentInstance().getResponse();
+    responseWrapper.addHeader("Link", "</portal/rest/gamification/reputation/badges/" + profileOwnerId + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);
+  }
 %>
 <div class="VuetifyApp">
   <div data-app="true"

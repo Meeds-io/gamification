@@ -168,7 +168,10 @@ export default {
     }
     this.refreshBoard()
       .then(() => this.$nextTick())
-      .finally(() => this.loading = false);
+      .finally(() => {
+        this.loading = false;
+        this.$root.$applicationLoaded();
+      });
   },
   methods: {
     refreshBoard(limit) {

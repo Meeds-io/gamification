@@ -66,6 +66,7 @@ export function getPrograms(filter) {
   });
 }
 
+// usersLeaderboard.jsp announces the address of the first list to the browser: both have to stay the same
 export function getLeaderboard(filter) {
   const formData = new FormData();
   if (filter.programId && filter.programId !== '0') {
