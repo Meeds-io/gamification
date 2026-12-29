@@ -93,13 +93,13 @@ export default {
       return this.programId !== this.value;
     },
   },
-  created() {
-    this.init();
-  },
   methods: {
     open() {
       this.reset();
       this.$refs.drawer.open();
+      if (!this.programs.length && !this.loading) {
+        this.init();
+      }
     },
     close() {
       this.$refs.drawer.close();
@@ -118,10 +118,7 @@ export default {
       this.loading = true;
       return this.retrievePrograms()
         .then(() => this.$nextTick())
-        .finally(() => {
-          this.loading = false;
-          this.$root.$applicationLoaded();
-        });
+        .finally(() => this.loading = false);
     },
     retrievePrograms() {
       return this.$leaderboardService.getPrograms({
