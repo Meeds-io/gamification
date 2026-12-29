@@ -17,6 +17,13 @@
 package io.meeds.gamification.service;
 
 import static org.junit.Assert.assertThrows;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.io.File;
 import java.util.Arrays;
@@ -30,10 +37,12 @@ import org.junit.Test;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.services.organization.OrganizationService;
 import org.exoplatform.services.organization.User;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.mock.MockUploadService;
+import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.upload.UploadService;
 
 import io.meeds.gamification.constant.EntityFilterType;
@@ -46,6 +55,7 @@ import io.meeds.gamification.model.ProgramColorAlreadyExists;
 import io.meeds.gamification.model.ProgramDTO;
 import io.meeds.gamification.model.RuleDTO;
 import io.meeds.gamification.model.filter.ProgramFilter;
+import io.meeds.gamification.service.impl.ProgramServiceImpl;
 import io.meeds.gamification.test.AbstractServiceTest;
 
 @SuppressWarnings("deprecation")
@@ -976,5 +986,35 @@ public class ProgramServiceTest extends AbstractServiceTest {
     domain.setOwnerIds(Collections.singleton(Long.parseLong(identityId)));
     programService.updateProgram(domain, adminAclIdentity);
     assertTrue(programService.isProgramOwner(domain.getId(), spaceMemberAclIdentity.getUserId()));
+  }
+
+  /**
+   * An open program has no space: its rights are known without looking up any
+   * space, while the space of a restricted program is still read.
+   */
+  @Test
+  public void testRightsOnAnOpenProgramReadNoSpace() {
+    SpaceService countedSpaceService = mock(SpaceService.class, delegatesTo(spaceService));
+    ProgramService countedProgramService = new ProgramServiceImpl(programStorage,
+                                                                  listenerService,
+                                                                  identityManager,
+                                                                  countedSpaceService,
+                                                                  ExoContainerContext.getService(UserACL.class));
+    String username = spaceMemberAclIdentity.getUserId();
+    String managerName = spaceManagerAclIdentity.getUserId();
+
+    long openProgramId = newOpenProgram("open").getId();
+    assertTrue(countedProgramService.canViewProgram(openProgramId, username));
+    assertTrue(countedProgramService.isProgramMember(openProgramId, username));
+    assertFalse(countedProgramService.isProgramOwner(openProgramId, username));
+    assertFalse(countedProgramService.isProgramOwner(openProgramId, managerName));
+    assertTrue(countedProgramService.isProgramOwner(openProgramId, adminAclIdentity.getUserId()));
+    verify(countedSpaceService, never()).getSpaceById(anyString());
+    verify(countedSpaceService, never()).getSpaceById(anyLong());
+
+    long spaceProgramId = newDomain("restricted").getId();
+    assertFalse(countedProgramService.isProgramOwner(spaceProgramId, username));
+    assertTrue(countedProgramService.isProgramOwner(spaceProgramId, managerName));
+    verify(countedSpaceService, atLeastOnce()).getSpaceById("1");
   }
 }
