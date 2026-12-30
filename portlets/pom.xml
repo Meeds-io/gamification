@@ -30,6 +30,11 @@
   <name>Meeds:: Gamification :: Portlets Pack</name>
   <description>Meeds Gamification Portlets Pack</description>
 
+  <properties>
+    <!-- the ratio the module's tests measure: they read the JSPs, none runs a class -->
+    <exo.test.coverage.ratio>0</exo.test.coverage.ratio>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
@@ -48,6 +53,13 @@
       <artifactId>platform-ui-skin</artifactId>
       <classifier>sources</classifier>
       <scope>provided</scope>
+    </dependency>
+
+    <!-- Test -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
   <build>
