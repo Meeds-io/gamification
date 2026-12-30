@@ -142,12 +142,7 @@
               v-else-if="!isDisabled && !isProgramMember"
               cols="12"
               class="px-0 py-6 rule-cannot-join-space">
-              <div class="d-flex align-center justify-center">
-                <v-icon size="26" class="error--text me-2">
-                  fas fa-times-circle
-                </v-icon>
-                <span>{{ $t('UISpaceAccess.subspace.memberRestrict') }}</span>
-              </div>
+              <engagement-center-rule-cannot-join-space />
             </v-col>
             <v-col
               v-else-if="hasValidityMessage"
