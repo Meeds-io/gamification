@@ -225,6 +225,9 @@ export default {
             window.require(['SHARED/eCharts'], echarts => {
               this.echarts = echarts;
               resolve(echarts);
+            }, error => {
+              window.require.undef('SHARED/eCharts');
+              reject(error);
             });
           } catch (e) {
             reject(e);
