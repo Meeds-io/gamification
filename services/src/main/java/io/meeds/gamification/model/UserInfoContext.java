@@ -43,6 +43,13 @@ public class UserInfoContext extends UserInfo {
 
   private boolean                    isProgramOwner;
 
+  /**
+   * Whether the parent space of the program's space, if any, lets the user join
+   * it. Set only for a signed-in user who isn't a member of a program with a
+   * space, null otherwise.
+   */
+  private Boolean                    canJoinSpace;
+
   private RealizationValidityContext context;
 
 }
